@@ -345,16 +345,31 @@ var genreIDs = map[string]string{
 // Compound genres ("Ação e Aventura", "Sci-Fi & Fantasy") map through their
 // parts; unknown genres are dropped.
 func resolveGenreIDs(genres string) []string {
-	var out []string
+	ids, _ := resolveGenreOptions(genres)
+	return ids
+}
+
+func resolveGenreOptions(genres string) (ids, names []string) {
 	seen := make(map[string]struct{})
 	add := func(name string) bool {
-		id, ok := lookupGenreID(name)
+		switch name {
+		case "cinema tv", "telefilme":
+			name = "filme de tv"
+		case "talk":
+			name = "talk show"
+		}
+		id, ok := genreIDs[name]
 		if !ok {
-			return false
+			name = strings.ToLower(metautil.TranslateGenreToPortugueseStrict(name))
+			id, ok = genreIDs[name]
+			if !ok {
+				return false
+			}
 		}
 		if _, dup := seen[id]; !dup {
 			seen[id] = struct{}{}
-			out = append(out, id)
+			ids = append(ids, id)
+			names = append(names, metautil.CapitalizeGenre(name))
 		}
 		return true
 	}
@@ -372,18 +387,7 @@ func resolveGenreIDs(genres string) []string {
 			add(strings.TrimSpace(part))
 		}
 	}
-	return out
-}
-
-func lookupGenreID(name string) (string, bool) {
-	if id, ok := genreIDs[name]; ok {
-		return id, true
-	}
-	if translated := strings.ToLower(metautil.TranslateGenreToPortugueseStrict(name)); translated != "" {
-		id, ok := genreIDs[translated]
-		return id, ok
-	}
-	return "", false
+	return ids, names
 }
 
 func categoryOf(meta api.UploadSubject) string {
